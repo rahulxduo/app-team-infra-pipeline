@@ -1,0 +1,26 @@
+# Terraform local state and sensitive files
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+
+# Keys, certificates, and local env files
+*.pem
+*.key
+*.pfx
+.env
+.env.*
+
+# Block ad-hoc secret tfvars while explicitly allowing non-sensitive env configs
+*.tfvars
+*.tfvars.json
+!configs/dev.tfvars
+!configs/prod.tfvars
+
+# macOS / editor metadata
+.DS_Store
+.vscode/
+.idea/

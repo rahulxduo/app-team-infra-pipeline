@@ -1,0 +1,66 @@
+name: Azure Infrastructure Pipeline
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "configs/**"
+      - ".github/workflows/pipeline.yaml"
+  push:
+    branches: [main]
+    paths:
+      - "configs/**"
+      - ".github/workflows/pipeline.yaml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        default: "dev"
+        type: choice
+        options:
+          - dev
+          - prod
+      operation:
+        description: "Terraform operation (apply for prod requires GitHub Environment approval)"
+        required: true
+        default: "plan"
+        type: choice
+        options:
+          - plan
+          - apply
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  dev:
+    name: Dev (${{ github.event_name == 'workflow_dispatch' && inputs.operation || 'plan' }})
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.environment == 'dev') ||
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    uses: rahulxduo/azure-platform-infra/.github/workflows/terraform-deploy.yml@main
+    with:
+      environment: dev
+      tfvars_path: configs/dev.tfvars
+      infra_ref: main
+      operation: ${{ github.event_name == 'workflow_dispatch' && inputs.operation || 'plan' }}
+    # secrets: inherit allows the called workflow's environment-bound job to resolve
+    # environment-scoped AZURE_CLIENT_ID and backend secrets (caller uses: jobs cannot bind environment:).
+    secrets: inherit
+
+  prod:
+    name: Prod (${{ github.event_name == 'workflow_dispatch' && inputs.operation || 'plan' }})
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.environment == 'prod') ||
+      (github.event_name == 'pull_request' && github.base_ref == 'main')
+    # Pinned to immutable release tag v1.0.1 (verified green CI) in production.
+    uses: rahulxduo/azure-platform-infra/.github/workflows/terraform-deploy.yml@v1.0.1
+    with:
+      environment: prod
+      tfvars_path: configs/prod.tfvars
+      infra_ref: v1.0.1
+      operation: ${{ github.event_name == 'workflow_dispatch' && inputs.operation || 'plan' }}
+    secrets: inherit
